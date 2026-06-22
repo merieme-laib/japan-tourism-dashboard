@@ -267,6 +267,76 @@ fig_seasonality.update_layout(
 
 st.plotly_chart(fig_seasonality, use_container_width=True)
 
+st.header("Forecasting")
+
+st.markdown(
+    """
+    This section estimates future visitor arrivals using a Holt-Winters time series model.
+    The model is trained on recent post-COVID data to better reflect the current tourism recovery trend.
+    """
+)
+
+try:
+    import sys
+    from pathlib import Path
+
+    project_root = Path(__file__).resolve().parents[1]
+    if str(project_root) not in sys.path:
+        sys.path.append(str(project_root))
+
+    from src.forecasting import forecast_visitors
+
+    months_ahead = st.slider(
+        "Number of months to forecast",
+        min_value=3,
+        max_value=24,
+        value=12
+    )
+
+    forecast_df = forecast_visitors(grand_total, months_ahead=months_ahead)
+
+    recent_history = grand_total[
+        grand_total["date"] >= "2022-01-01"
+    ][["date", "visitor_arrivals"]].copy()
+
+    recent_history["type"] = "Historical"
+    recent_history = recent_history.rename(
+        columns={"visitor_arrivals": "visitors"}
+    )
+
+    forecast_plot = forecast_df.rename(
+        columns={"forecast_visitor_arrivals": "visitors"}
+    )
+    forecast_plot["type"] = "Forecast"
+
+    combined_forecast = pd.concat(
+        [
+            recent_history[["date", "visitors", "type"]],
+            forecast_plot[["date", "visitors", "type"]]
+        ],
+        ignore_index=True
+    )
+
+    fig_forecast = px.line(
+        combined_forecast,
+        x="date",
+        y="visitors",
+        color="type",
+        markers=True,
+        title="Visitor Arrivals Forecast"
+    )
+
+    fig_forecast.update_layout(
+        xaxis_title="Date",
+        yaxis_title="Visitor Arrivals"
+    )
+
+    st.plotly_chart(fig_forecast, use_container_width=True)
+
+    st.dataframe(forecast_df)
+
+except Exception as e:
+    st.error(f"Forecasting section could not be loaded: {e}")
 
 st.caption(
     "Data source: Japan Tourism Marketing / JNTO inbound tourism statistics. "
